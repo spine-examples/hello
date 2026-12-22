@@ -22,11 +22,11 @@ plugins {
     id("io.spine.core-jvm") version "2.0.0-SNAPSHOT.132"
 }
 
-group = "io.spine.helloworld"
-version = "2.0.0"
-
 val spineVersion = "2.0.0-SNAPSHOT.1083"
 val junitVersion = "6.1.3"
+
+group = "io.spine.helloworld"
+version = spineVersion
 
 dependencies {
     implementation("io.spine:spine-server:$spineVersion")
