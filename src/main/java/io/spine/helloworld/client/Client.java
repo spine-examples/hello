@@ -1,42 +1,29 @@
 /*
- * Copyright 2024, TeamDev. All rights reserved.
+ * Copyright 2026 CodeMatters, Lda.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * Redistribution and use in source and/or binary forms, with or without
- * modification, must retain the above copyright notice and the following
- * disclaimer.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
- * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
- * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
- * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
- * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
- * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
  */
 
 package io.spine.helloworld.client;
 
-import com.google.common.collect.ImmutableSet;
 import io.spine.base.EventMessage;
 import io.spine.client.Subscription;
 import io.spine.helloworld.hello.command.Print;
 import io.spine.helloworld.hello.event.Printed;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static io.spine.client.Client.inProcess;
-import static io.spine.json.Json.toCompactJson;
+import static io.spine.type.Json.toCompactJson;
 import static java.lang.String.format;
 
 /**
@@ -47,9 +34,6 @@ public final class Client {
 
     private final io.spine.client.Client client;
 
-    /** The subscriptions to the outcome of the sent command. */
-    private @Nullable ImmutableSet<Subscription> subscriptions;
-
     public Client(String serverName) {
         this.client = inProcess(serverName)
                 .shutdownTimeout(2, TimeUnit.SECONDS)
@@ -58,6 +42,11 @@ public final class Client {
 
     /**
      * Sends the {@link Print} command to the server subscribing to resulting event.
+     *
+     * @implNote The event may arrive before {@code post()} returns the subscription.
+     *         So, we pass the subscription to the event handler as a future. This way
+     *         the subscription is cancelled as soon as both the event and the subscription
+     *         are available, whichever comes first.
      */
     public void sendCommand() {
         String userName = System.getProperty("user.name");
@@ -65,24 +54,28 @@ public final class Client {
                 Print.newBuilder()
                      .setUsername(userName)
                      .setText("Hello World!")
-                     .vBuild();
-        this.subscriptions =
+                     .build();
+        var futureSubscription = new CompletableFuture<Subscription>();
+        var subscription =
                 client.asGuest()
                       .command(commandMessage)
-                      .observe(Printed.class, this::onPrinted)
+                      .observe(Printed.class, event -> onPrinted(event, futureSubscription))
                       .post();
+        // The subscription is `null` if the server refused the command.
+        if (subscription != null) {
+            futureSubscription.complete(subscription);
+        }
     }
 
     /**
-     * Prints the passed event and clears the subscriptions.
+     * Prints the passed event and cancels the subscription which delivered it.
      *
      * @implNote Since we expect only one event produced in response to the {@link Print}
-     *         command
-     *         we clear the subscriptions as the event arrives.
+     *         command, we cancel the subscription as the event arrives.
      */
-    private void onPrinted(Printed event) {
+    private void onPrinted(Printed event, CompletableFuture<Subscription> subscription) {
         printEvent(event);
-        cancelSubscriptions();
+        subscription.thenAccept(s -> client.subscriptions().cancel(s));
     }
 
     /**
@@ -96,16 +89,6 @@ public final class Client {
                 toCompactJson(e)
         );
         System.out.println(out);
-    }
-
-    /**
-     * Cancels all current subscriptions, if any.
-     */
-    private void cancelSubscriptions() {
-        if (subscriptions != null) {
-            subscriptions.forEach(s -> client.subscriptions().cancel(s));
-            subscriptions = null;
-        }
     }
 
     /**
