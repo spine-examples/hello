@@ -26,17 +26,16 @@
 
 package io.spine.helloworld.client;
 
-import com.google.common.collect.ImmutableSet;
 import io.spine.base.EventMessage;
 import io.spine.client.Subscription;
 import io.spine.helloworld.hello.command.Print;
 import io.spine.helloworld.hello.event.Printed;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static io.spine.client.Client.inProcess;
-import static io.spine.json.Json.toCompactJson;
+import static io.spine.type.Json.toCompactJson;
 import static java.lang.String.format;
 
 /**
@@ -47,9 +46,6 @@ public final class Client {
 
     private final io.spine.client.Client client;
 
-    /** The subscriptions to the outcome of the sent command. */
-    private @Nullable ImmutableSet<Subscription> subscriptions;
-
     public Client(String serverName) {
         this.client = inProcess(serverName)
                 .shutdownTimeout(2, TimeUnit.SECONDS)
@@ -58,6 +54,11 @@ public final class Client {
 
     /**
      * Sends the {@link Print} command to the server subscribing to resulting event.
+     *
+     * @implNote The event may arrive before {@code post()} returns the subscription.
+     *         So, we pass the subscription to the event handler as a future. This way
+     *         the subscription is cancelled as soon as both the event and the subscription
+     *         are available, whichever comes first.
      */
     public void sendCommand() {
         String userName = System.getProperty("user.name");
@@ -65,24 +66,28 @@ public final class Client {
                 Print.newBuilder()
                      .setUsername(userName)
                      .setText("Hello World!")
-                     .vBuild();
-        this.subscriptions =
+                     .build();
+        var futureSubscription = new CompletableFuture<Subscription>();
+        var subscription =
                 client.asGuest()
                       .command(commandMessage)
-                      .observe(Printed.class, this::onPrinted)
+                      .observe(Printed.class, event -> onPrinted(event, futureSubscription))
                       .post();
+        // The subscription is `null` if the server refused the command.
+        if (subscription != null) {
+            futureSubscription.complete(subscription);
+        }
     }
 
     /**
-     * Prints the passed event and clears the subscriptions.
+     * Prints the passed event and cancels the subscription which delivered it.
      *
      * @implNote Since we expect only one event produced in response to the {@link Print}
-     *         command
-     *         we clear the subscriptions as the event arrives.
+     *         command, we cancel the subscription as the event arrives.
      */
-    private void onPrinted(Printed event) {
+    private void onPrinted(Printed event, CompletableFuture<Subscription> subscription) {
         printEvent(event);
-        cancelSubscriptions();
+        subscription.thenAccept(s -> client.subscriptions().cancel(s));
     }
 
     /**
@@ -96,16 +101,6 @@ public final class Client {
                 toCompactJson(e)
         );
         System.out.println(out);
-    }
-
-    /**
-     * Cancels all current subscriptions, if any.
-     */
-    private void cancelSubscriptions() {
-        if (subscriptions != null) {
-            subscriptions.forEach(s -> client.subscriptions().cancel(s));
-            subscriptions = null;
-        }
     }
 
     /**

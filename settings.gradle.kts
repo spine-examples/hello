@@ -24,4 +24,13 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        maven("https://europe-maven.pkg.dev/spine-event-engine/releases")
+        maven("https://europe-maven.pkg.dev/spine-event-engine/snapshots")
+    }
+}
+
 rootProject.name = "hello"

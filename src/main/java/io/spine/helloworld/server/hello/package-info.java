@@ -27,20 +27,15 @@
 /**
  * This package contains server-side implementation of the Hello Context.
  *
- * <p>This package is annotated with {@code BoundedContext} annotation to mark
- * entities of this package (and sub-packages if they existed) as parts of the context.
- *
  * <p>Real world scenarios would have multiple contexts and a server-side application which
  * gathers them into a backend service.
  *
  * @see io.spine.helloworld.server.Server Server
  */
 @CheckReturnValue
-@ParametersAreNonnullByDefault
-@BoundedContext(HelloContext.NAME)
+@NullMarked
 package io.spine.helloworld.server.hello;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import io.spine.core.BoundedContext;
 
-import javax.annotation.ParametersAreNonnullByDefault;
+import org.jspecify.annotations.NullMarked;

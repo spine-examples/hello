@@ -58,7 +58,7 @@ final class Console extends ProcessManager<String, Output, Output.Builder> {
         return Printed.newBuilder()
                 .setUsername(username)
                 .setText(command.getText())
-                .vBuild();
+                .build();
     }
 
     /**

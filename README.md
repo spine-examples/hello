@@ -14,6 +14,8 @@ This is a simple Spine-based application which defines Hello Bounded Context, wh
   
 * The event `Printed` event emitted by the `Console`. 
  
+The example uses Spine v2 and requires JDK 17 or higher.
+
 To run the sample from the command line, please execute:
 
 ```bash

@@ -26,8 +26,11 @@
 
 package io.spine.helloworld.server;
 
+import io.spine.base.Identifier;
 import io.spine.environment.DefaultMode;
 import io.spine.helloworld.server.hello.HelloContext;
+import io.spine.server.Application;
+import io.spine.server.NodeId;
 import io.spine.server.ServerEnvironment;
 import io.spine.server.delivery.Delivery;
 import io.spine.server.storage.memory.InMemoryStorageFactory;
@@ -42,34 +45,42 @@ import static io.spine.server.Server.inProcess;
  */
 public final class Server {
 
-    static {
-        configureEnvironment();
-    }
-
+    private final Application application;
     private final io.spine.server.Server server;
 
     /**
-     * Configures the server environment and creates in-process implementation
-     * with the passed name.
+     * Creates the application with the Hello Context, and the in-process server
+     * with the passed name which exposes the application.
      */
     public Server(String serverName) {
-        this.server = inProcess(serverName)
+        this.application = Application.newBuilder()
+                .setServerEnvironment(createEnvironment())
                 .add(HelloContext.newBuilder())
+                .build();
+        this.server = inProcess(serverName)
+                .setApplication(application)
                 .build();
     }
 
     /**
-     * Configures the server-side environment for non-testing mode.
+     * Creates the server-side environment for non-testing mode.
      *
      * <p>We use in-memory implementations (that are typically used in tests) to simplify this
      * example application. Real applications would use implementations that correspond
      * to their environments.
      */
-    private static void configureEnvironment() {
-        ServerEnvironment.when(DefaultMode.class)
-                .use(InMemoryStorageFactory.newInstance())
-                .use(Delivery.localAsync())
-                .use(InMemoryTransportFactory.newInstance());
+    private static ServerEnvironment createEnvironment() {
+        var nodeId = NodeId.newBuilder()
+                .setValue(Identifier.newUuid())
+                .build();
+        var storageFactory = InMemoryStorageFactory.newInstance();
+        return ServerEnvironment.newBuilder()
+                .under(DefaultMode.class, env -> {
+                    env.use(storageFactory);
+                    env.use(Delivery.localAsync(nodeId, storageFactory));
+                    env.use(InMemoryTransportFactory.newInstance());
+                })
+                .build();
     }
 
     /**
@@ -80,9 +91,10 @@ public final class Server {
     }
 
     /**
-     * Shuts downs the server.
+     * Shuts down the server and then closes the application it exposes.
      */
     public void shutdown() {
         server.shutdown();
+        application.close();
     }
 }

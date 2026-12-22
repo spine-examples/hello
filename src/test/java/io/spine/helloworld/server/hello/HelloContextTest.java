@@ -56,7 +56,7 @@ class HelloContextTest extends ContextAwareTest {
             command = Print.newBuilder()
                     .setUsername(randomString())
                     .setText(randomString())
-                    .vBuild();
+                    .build();
             context().receivesCommand(command);
         }
 
@@ -74,7 +74,7 @@ class HelloContextTest extends ContextAwareTest {
             Output expected = Output.newBuilder()
                     .setUsername(command.getUsername())
                     .addLines(command.getText())
-                    .vBuild();
+                    .build();
             context().assertState(command.getUsername(), expected);
         }
     }

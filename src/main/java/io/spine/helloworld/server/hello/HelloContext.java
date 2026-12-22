@@ -34,13 +34,8 @@ import io.spine.server.BoundedContextBuilder;
  */
 public final class HelloContext {
 
-    /**
-     * The name of the Context.
-     *
-     * @apiNote This constant is also used for annotating the package.
-     * See {@code package-info.java}.
-     */
-    static final String NAME = "Hello";
+    /** The name of the Context. */
+    private static final String NAME = "Hello";
 
     /** Prevents instantiation of this utility class. */
     private HelloContext() {
