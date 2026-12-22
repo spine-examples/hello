@@ -16,8 +16,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     java
-    // The Spine plugin uses Kotlin Symbol Processing, which requires the Kotlin plugin,
-    // even if a project is written in Java.
+    // The Spine CoreJvm Gradle plugin uses Kotlin Symbol Processing, which requires
+    // the Kotlin plugin, even if a project is written in Java.
     kotlin("jvm") version "2.4.21"
     id("io.spine.core-jvm") version "2.0.0-SNAPSHOT.132"
 }
